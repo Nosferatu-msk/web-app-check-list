@@ -290,7 +290,7 @@ export interface BindingInfo {
 /**
  * Массовая привязка непривязанных заявок к существующим визитам.
  * Используется администратором после импорта заявок.
- * 
+ *
  * Логика:
  * - ИСЖ: привязка ко всем визитам на адресе в периоде
  * - Не-ИСЖ с serialNumber: привязка по serialNumber в задачах визита
@@ -301,16 +301,11 @@ export async function bindRequestsToExistingVisits(
   dryRun: boolean
 ): Promise<BindRequestsResult> {
   // 1. Найти все заявки, привязанные к виртуальным визитам (awaiting_assignment)
+  // Фильтруем по периоду заявки (start_date, deadline), а не по dateStart визита
   const virtualVisitsWhere: any = {
     status: 'awaiting_assignment',
     isDeleted: false,
   };
-  
-  if (period) {
-    const startDate = new Date(period.year, period.month - 1, 1);
-    const endDate = new Date(period.year, period.month, 0, 23, 59, 59);
-    virtualVisitsWhere.dateStart = { gte: startDate, lte: endDate };
-  }
 
   const virtualVisits = await prisma.visit.findMany({
     where: virtualVisitsWhere,
@@ -325,12 +320,23 @@ export async function bindRequestsToExistingVisits(
   });
 
   // Собираем все заявки с виртуальных визитов
-  const allRequests = virtualVisits.flatMap(v => 
+  let allRequests = virtualVisits.flatMap(v =>
     v.importedRequests.map(r => ({
       ...r,
       virtualVisitId: v.id,
     }))
   );
+
+  // Фильтруем по периоду заявки (start_date, deadline)
+  if (period) {
+    const periodStart = new Date(period.year, period.month - 1, 1);
+    const periodEnd = new Date(period.year, period.month, 0, 23, 59, 59);
+    allRequests = allRequests.filter(r => {
+      if (!r.startDate || !r.deadline) return false;
+      // Заявка попадает в период, если её период пересекается с выбранным
+      return r.startDate <= periodEnd && r.deadline >= periodStart;
+    });
+  }
 
   const result: BindRequestsResult = {
     totalRequests: allRequests.length,
