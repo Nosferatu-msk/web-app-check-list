@@ -811,6 +811,13 @@ export const api = {
   searchRequestsByNumbers: async (externalRequestIds: string[]) =>
     request<any[]>('/requests/search-by-numbers', { method: 'POST', body: JSON.stringify({ externalRequestIds }) }),
 
+  // Привязка заявок к существующим визитам (только админ)
+  bindRequestsToVisits: async (period: { year: number; month: number } | null, dryRun: boolean) =>
+    request<any>('/admin/requests/bindToVisits', {
+      method: 'POST',
+      body: JSON.stringify({ period, dryRun }),
+    }),
+
   // ─── MTR (Мелкий текущий ремонт) ───────────────────────────
   mtr: {
     // Engineer

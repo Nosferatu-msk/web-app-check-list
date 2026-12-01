@@ -6,6 +6,7 @@ import { authMiddleware, adminOnly, AuthRequest } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { logAudit } from '../middleware/audit.js';
 import { generateSerialNumber, isMeterEquipment } from '../utils/serialNumber.js';
+import { bindRequestsToExistingVisits } from '../utils/requestBinding.js';
 
 const router = Router();
 router.use(authMiddleware, adminOnly);
@@ -1033,6 +1034,44 @@ router.post('/system-notifications', validate(systemNotificationSchema), async (
   });
 
   res.json({ success: true, notifications_created: users.length, release });
+});
+
+// ─── REQUESTS BINDING (привязка заявок к визитам) ─────────────────────────────
+
+const bindRequestsSchema = z.object({
+  period: z.object({
+    year: z.number().int().min(2020).max(2100),
+    month: z.number().int().min(1).max(12),
+  }).nullable().optional(),
+  dryRun: z.boolean().optional().default(false),
+});
+
+router.post('/requests/bindToVisits', validate(bindRequestsSchema), async (req: AuthRequest, res: Response) => {
+  const { period, dryRun } = req.body;
+
+  try {
+    const result = await bindRequestsToExistingVisits(period || null, dryRun || false);
+
+    await logAudit({
+      userId: req.userId,
+      action: dryRun ? 'analyze' : 'bind',
+      entityType: 'imported_request',
+      newValue: {
+        period,
+        dryRun,
+        totalRequests: result.totalRequests,
+        canBind: result.canBind,
+        bindingsCount: result.bindings.length,
+      },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+
+    res.json(result);
+  } catch (error) {
+    console.error('Bind requests error:', error);
+    res.status(500).json({ error: 'Ошибка при привязке заявок' });
+  }
 });
 
 export default router;

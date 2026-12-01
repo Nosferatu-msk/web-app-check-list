@@ -113,6 +113,12 @@ export default function RequestsPage() {
   const [editingSN, setEditingSN] = useState<{ requestId: string; value: string } | null>(null);
   const [snSaving, setSnSaving] = useState(false);
 
+  // Привязка заявок к визитам (только админ)
+  const [bindToVisitsModal, setBindToVisitsModal] = useState<{ visible: boolean; step: 'analyze' | 'result' }>({ visible: false, step: 'analyze' });
+  const [bindToVisitsLoading, setBindToVisitsLoading] = useState(false);
+  const [bindToVisitsPeriod, setBindToVisitsPeriod] = useState<dayjs.Dayjs | null>(null);
+  const [bindToVisitsResult, setBindToVisitsResult] = useState<any>(null);
+
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
   const { message, modal } = App.useApp();
@@ -302,6 +308,34 @@ export default function RequestsPage() {
       message.error(err.message);
     }
     setBulkLoading(false);
+  };
+
+  // ─── Привязка заявок к существующим визитам (только админ) ─────────────────────────────────
+  const handleBindToVisits = async (dryRun: boolean) => {
+    try {
+      setBindToVisitsLoading(true);
+      const periodParam = bindToVisitsPeriod 
+        ? { year: bindToVisitsPeriod.year(), month: bindToVisitsPeriod.month() + 1 }
+        : null;
+      
+      const result = await api.bindRequestsToVisits(periodParam, dryRun);
+      
+      if (dryRun) {
+        // Показываем результат анализа
+        setBindToVisitsResult(result);
+        setBindToVisitsModal({ visible: true, step: 'result' });
+      } else {
+        // Привязка выполнена
+        message.success(`Привязано заявок: ${result.bindings.length}`);
+        setBindToVisitsModal({ visible: false, step: 'analyze' });
+        setBindToVisitsResult(null);
+        setBindToVisitsPeriod(null);
+        load();
+      }
+    } catch (err: any) {
+      message.error(err.message);
+    }
+    setBindToVisitsLoading(false);
   };
 
   // ─── Привязка к объекту ─────────────────────────────────
@@ -750,6 +784,14 @@ export default function RequestsPage() {
             <Button icon={<UploadOutlined />} loading={importing}>Импорт Excel</Button>
           </Upload>
         )}
+        {isAdmin && (
+          <Button 
+            icon={<LinkOutlined />} 
+            onClick={() => setBindToVisitsModal({ visible: true, step: 'analyze' })}
+          >
+            Привязать к визитам
+          </Button>
+        )}
       </div>
 
       {/* Табы */}
@@ -1043,6 +1085,115 @@ export default function RequestsPage() {
             { title: 'Ошибка', dataIndex: 'message' },
           ]}
         />
+      </Modal>
+
+      {/* Модалка привязки заявок к визитам */}
+      <Modal
+        title="Привязка заявок к визитам"
+        open={bindToVisitsModal.visible}
+        onCancel={() => { 
+          setBindToVisitsModal({ visible: false, step: 'analyze' }); 
+          setBindToVisitsResult(null);
+          setBindToVisitsPeriod(null);
+        }}
+        footer={bindToVisitsModal.step === 'analyze' ? [
+          <Button 
+            key="cancel" 
+            onClick={() => { 
+              setBindToVisitsModal({ visible: false, step: 'analyze' }); 
+              setBindToVisitsPeriod(null);
+            }}
+          >
+            Отмена
+          </Button>,
+          <Button 
+            key="analyze" 
+            type="primary" 
+            loading={bindToVisitsLoading}
+            onClick={() => handleBindToVisits(true)}
+          >
+            Анализ
+          </Button>,
+        ] : [
+          <Button 
+            key="back" 
+            onClick={() => setBindToVisitsModal({ visible: true, step: 'analyze' })}
+          >
+            Назад
+          </Button>,
+          <Button 
+            key="bind" 
+            type="primary" 
+            loading={bindToVisitsLoading}
+            onClick={() => handleBindToVisits(false)}
+            disabled={!bindToVisitsResult || bindToVisitsResult.canBind === 0}
+          >
+            Привязать {bindToVisitsResult ? `${bindToVisitsResult.canBind} заявок` : ''}
+          </Button>,
+        ]}
+        width={600}
+      >
+        {bindToVisitsModal.step === 'analyze' ? (
+          <div>
+            <p>Выберите период для привязки заявок к существующим визитам (опционально):</p>
+            <DatePicker
+              picker="month"
+              placeholder="Все периоды"
+              value={bindToVisitsPeriod}
+              onChange={setBindToVisitsPeriod}
+              allowClear
+              style={{ width: '100%' }}
+            />
+            <div style={{ marginTop: 16, padding: 12, background: '#f5f5f5', borderRadius: 6 }}>
+              <p style={{ margin: 0, fontSize: 13 }}>
+                <strong>Как это работает:</strong><br/>
+                • ИСЖ заявки будут привязаны ко всем визитам на адресе в периоде<br/>
+                • Не-ИСЖ заявки с serialNumber — к визитам по serialNumber в задачах<br/>
+                • Виртуальные визиты будут удалены после привязки
+              </p>
+            </div>
+          </div>
+        ) : bindToVisitsResult ? (
+          <div>
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 8 }}>
+                {bindToVisitsPeriod 
+                  ? `Период: ${bindToVisitsPeriod.format('MMMM YYYY')}` 
+                  : 'Все периоды'}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ padding: 12, background: '#f6ffed', borderRadius: 6 }}>
+                  <div style={{ fontSize: 24, fontWeight: 600, color: '#52c41a' }}>
+                    {bindToVisitsResult.canBind}
+                  </div>
+                  <div style={{ fontSize: 13, color: '#666' }}>Можно привязать</div>
+                </div>
+                <div style={{ padding: 12, background: '#fff7e6', borderRadius: 6 }}>
+                  <div style={{ fontSize: 24, fontWeight: 600, color: '#fa8c16' }}>
+                    {bindToVisitsResult.cannotBind}
+                  </div>
+                  <div style={{ fontSize: 13, color: '#666' }}>Нельзя привязать</div>
+                </div>
+              </div>
+            </div>
+            
+            <div style={{ fontSize: 13, color: '#666', marginBottom: 12 }}>
+              <strong>Детализация:</strong>
+              <ul style={{ margin: '8px 0', paddingLeft: 20 }}>
+                <li>ИСЖ с визитами: {bindToVisitsResult.details.iszhWithVisits}</li>
+                <li>ИСЖ без визитов: {bindToVisitsResult.details.iszhWithoutVisits}</li>
+                <li>Не-ИСЖ с serialNumber: {bindToVisitsResult.details.nonIszhWithSN}</li>
+                <li>Не-ИСЖ без serialNumber: {bindToVisitsResult.details.nonIszhWithoutSN}</li>
+              </ul>
+            </div>
+
+            {bindToVisitsResult.virtualVisitsToDelete.length > 0 && (
+              <div style={{ padding: 8, background: '#fff1f0', borderRadius: 6, fontSize: 13 }}>
+                Виртуальных визитов будет удалено: {bindToVisitsResult.virtualVisitsToDelete.length}
+              </div>
+            )}
+          </div>
+        ) : null}
       </Modal>
     </div>
   );
