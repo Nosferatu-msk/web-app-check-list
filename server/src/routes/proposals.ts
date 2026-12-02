@@ -90,9 +90,34 @@ router.post('/', validate(createProposalSchema), async (req: AuthRequest, res: R
   });
 
   if (existingPending) {
-    return res.status(409).json({ 
-      error: 'Такое предложение уже ожидает модерации' 
+    return res.status(409).json({
+      error: 'Такое предложение уже ожидает модерации'
     });
+  }
+
+  // Проверка существующего оборудования (глобальная уникальность serialNumber)
+  // Для new_equipment — проверяем, нет ли уже оборудования с таким serialNumber
+  if (requestType === 'new_equipment' || !requestType) {
+    const finalSN = serialNumber?.trim() || null;
+    if (finalSN) {
+      const existingEquipment = await prisma.objectEquipment.findFirst({
+        where: {
+          equipmentTypeCode,
+          serialNumber: finalSN,
+        },
+        include: {
+          address: { select: { street: true, building: true } },
+        },
+      });
+
+      if (existingEquipment) {
+        const address = existingEquipment.address;
+        const addressStr = address ? `${address.street}${address.building ? `, д.${address.building}` : ''}` : 'неизвестный адрес';
+        return res.status(409).json({
+          error: `Оборудование с серийным номером "${finalSN}" уже существует на объекте "${addressStr}". Повторное добавление невозможно.`
+        });
+      }
+    }
   }
 
   // Обработка нового производителя
