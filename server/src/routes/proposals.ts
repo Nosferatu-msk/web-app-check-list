@@ -628,15 +628,20 @@ router.put('/admin/:id/approve', adminOnly, async (req: AuthRequest, res: Respon
       });
     } catch (err: any) {
       if (err?.code === 'P2002') {
-        // Оборудование с таким serialNumber уже существует на этом адресе — привязываем к нему
+        // Оборудование с таким serialNumber уже существует (глобальная уникальность)
+        // Ищем по equipmentTypeCode + serialNumber (без addressId)
         created = await prisma.objectEquipment.findFirst({
           where: {
-            addressId: proposal.addressId,
             equipmentTypeCode: proposal.equipmentTypeCode,
             serialNumber,
           },
         });
-        if (!created) throw err;
+        if (!created) {
+          // Не нашли существующее — возвращаем понятную ошибку
+          return res.status(400).json({ 
+            error: `Оборудование с серийным номером "${serialNumber}" уже существует для типа "${proposal.equipmentTypeCode}". Проверьте данные или отклоните предложение.` 
+          });
+        }
         // Обновляем существующую запись данными из proposal
         await prisma.objectEquipment.update({
           where: { id: created.id },
