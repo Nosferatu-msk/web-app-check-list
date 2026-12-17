@@ -29,7 +29,7 @@ export default function AdminProposals() {
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('pending');
   const [requestTypeFilter, setRequestTypeFilter] = useState<string>('');
-  const [engineerFilter, setEngineerFilter] = useState<string>('');
+  const [equipmentTypeFilter, setEquipmentTypeFilter] = useState<string>('');
   const [expiringSoon, setExpiringSoon] = useState(false);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [summary, setSummary] = useState({ total: 0, pending: 0, expiringSoon: 0 });
@@ -62,20 +62,21 @@ export default function AdminProposals() {
 
   useEffect(() => { load(); }, [statusFilter, requestTypeFilter, expiringSoon]);
 
-  const engineers = useMemo(() => {
-    const map = new Map<string, { id: string; name: string }>();
+  const equipmentTypes = useMemo(() => {
+    const map = new Map<string, { code: string; name: string }>();
     data.forEach((r) => {
-      if (r.proposedBy?.id && !map.has(r.proposedBy.id)) {
-        map.set(r.proposedBy.id, { id: r.proposedBy.id, name: r.proposedBy.fullName });
+      const code = r.equipmentTypeCode;
+      if (code && !map.has(code)) {
+        map.set(code, { code, name: r.equipmentTypeName || code });
       }
     });
-    return Array.from(map.values());
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
   }, [data]);
 
   const filteredData = useMemo(() => {
     let items = [...data];
-    if (engineerFilter) {
-      items = items.filter((r) => r.proposedBy?.id === engineerFilter);
+    if (equipmentTypeFilter) {
+      items = items.filter((r) => r.equipmentTypeCode === equipmentTypeFilter);
     }
     items.sort((a, b) => {
       const da = dayjs(a.createdAt).valueOf();
@@ -83,7 +84,7 @@ export default function AdminProposals() {
       return sortOrder === 'desc' ? db - da : da - db;
     });
     return items;
-  }, [data, engineerFilter, sortOrder]);
+  }, [data, equipmentTypeFilter, sortOrder]);
 
   const handleApprove = async (id: string) => {
     try {
@@ -480,14 +481,14 @@ export default function AdminProposals() {
           </Col>
           <Col xs={24} sm={12} md={5}>
             <Select
-              value={engineerFilter || undefined}
-              onChange={(v) => setEngineerFilter(v || '')}
+              value={equipmentTypeFilter || undefined}
+              onChange={(v) => setEquipmentTypeFilter(v || '')}
               style={{ width: '100%' }}
-              placeholder="Инженер"
+              placeholder="Вид оборудования"
               allowClear
               showSearch
               optionFilterProp="label"
-              options={engineers.map((e) => ({ value: e.id, label: e.name }))}
+              options={equipmentTypes.map((e) => ({ value: e.code, label: e.name }))}
             />
           </Col>
           <Col xs={24} sm={12} md={4}>
