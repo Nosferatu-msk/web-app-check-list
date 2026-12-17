@@ -335,7 +335,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
           visit: {
             select: {
               id: true, status: true, isMultiSpecialist: true,
-              tasks: { select: { equipmentTypeId: true } },
+              tasks: { select: { equipmentTypeId: true, serialNumber: true, objectEquipment: { select: { serialNumber: true } } } },
               visitEngineers: {
                 select: {
                   id: true, engineerId: true, isPrimary: true,
