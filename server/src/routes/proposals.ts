@@ -1102,35 +1102,8 @@ router.get('/:id/meter-photos', adminOnly, async (req: AuthRequest, res: Respons
     }
   }
 
-  // Fallback для старых proposals без taskId — ищем задачи без привязки к оборудованию
-  const equipmentType = await prisma.equipmentType.findUnique({
-    where: { code: proposal.equipmentTypeCode },
-    select: { id: true },
-  });
-
-  if (equipmentType) {
-    const tasks = await prisma.task.findMany({
-      where: {
-        visit: { addressId: proposal.addressId },
-        equipmentTypeId: equipmentType.id,
-        objectEquipmentId: null,
-      },
-      select: { id: true },
-    });
-
-    const taskIds = tasks.map(t => t.id);
-
-    if (taskIds.length > 0) {
-      const photos = await prisma.photo.findMany({
-        where: { taskId: { in: taskIds } },
-        orderBy: { createdAt: 'desc' },
-      });
-
-      res.json(photos);
-      return;
-    }
-  }
-
+  // Если нет ни taskId, ни objectEquipmentId — фото недоступны
+  // (ранее был fallback по задачам на объекте, но он захватывал фото из чужих визитов)
   res.json([]);
 });
 
