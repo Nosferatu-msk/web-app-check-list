@@ -33,8 +33,9 @@ export default function ContractsPage() {
   const fetchTmList = async () => {
     try {
       const role = moduleFilter === 'mtr' ? 'tm_mtr' : 'tm';
-      const res = await api.adminGet('users', { page: '1', pageSize: '200', role });
-      setTmList((res.data || []).filter((u: any) => u.isActive !== false));
+      const res = await api.adminGet('users', { role });
+      const users = Array.isArray(res) ? res : (res.data || []);
+      setTmList(users.filter((u: any) => u.isActive !== false));
     } catch {
       // fallback
     }
