@@ -581,11 +581,12 @@ router.put('/admin/:id/approve', adminOnly, async (req: AuthRequest, res: Respon
   }
 
   if (proposal.requestType === 'room_change') {
-    // Перенос уже применён — просто подтверждаем
+    // Подтверждаем перенос и гарантируем, что roomTypeCode совпадает с proposal
     if (proposal.objectEquipmentId) {
       await prisma.objectEquipment.update({
         where: { id: proposal.objectEquipmentId },
         data: {
+          roomTypeCode: proposal.roomTypeCode,
           confirmationStatus: 'confirmed',
           pendingUntil: null,
           roomConfirmedAt: new Date(),
@@ -876,6 +877,7 @@ router.put('/admin/batch', validate(batchSchema), adminOnly, async (req: AuthReq
           await prisma.objectEquipment.update({
             where: { id: proposal.objectEquipmentId },
             data: {
+              roomTypeCode: proposal.roomTypeCode,
               confirmationStatus: 'confirmed',
               pendingUntil: null,
               roomConfirmedAt: new Date(),
