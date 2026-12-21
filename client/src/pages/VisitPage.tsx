@@ -687,14 +687,19 @@ export default function VisitPage() {
       const requiredParams = REQUIRED_PARAMS_CONFIG[eqCode] || [];
 
       // Проверка brand/model/serialNumber (обязательны для всех типов оборудования, кроме group_climate)
+      // Fallback на objectEquipment: если в задаче пусто, но в справочнике есть — не считаем ошибкой
       if (task.taskType !== 'group_climate') {
-        if (!task.brand || !task.brand.trim()) {
+        const oe = task.objectEquipment;
+        const brand = task.brand || oe?.brand;
+        const model = task.model || oe?.model;
+        const serialNumber = task.serialNumber || oe?.serialNumber;
+        if (!brand || !brand.trim()) {
           missingFields.push(`${eqName}: Изготовитель`);
         }
-        if (!task.model || !task.model.trim()) {
+        if (!model || !model.trim()) {
           missingFields.push(`${eqName}: Модель`);
         }
-        if (!task.serialNumber || !task.serialNumber.trim()) {
+        if (!serialNumber || !serialNumber.trim()) {
           missingFields.push(`${eqName}: Серийный номер`);
         }
       }

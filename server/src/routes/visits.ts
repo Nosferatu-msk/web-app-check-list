@@ -999,7 +999,7 @@ router.post('/:id/complete', async (req: AuthRequest, res: Response) => {
           equipmentType: { select: { photosRequired: true, name: true, code: true } },
           photos: { select: { id: true } },
           equipmentItems: { include: { photos: { select: { id: true } } } },
-          objectEquipment: { select: { serialNumber: true, equipmentTypeCode: true } },
+          objectEquipment: { select: { serialNumber: true, equipmentTypeCode: true, brand: true, model: true } },
         },
       },
     },
@@ -1046,6 +1046,28 @@ router.post('/:id/complete', async (req: AuthRequest, res: Response) => {
       })),
     });
     return;
+  }
+
+  // Автозаполнение brand/model/serialNumber из ObjectEquipment, если в задаче они пустые
+  // Решает проблему: админ обновил OE, но задача хранит старые пустые значения
+  for (const task of existing.tasks) {
+    if (task.taskType === 'group_climate' || !task.objectEquipment) continue;
+    const oe = task.objectEquipment as any;
+    const updateData: Record<string, string> = {};
+    if ((!task.brand || !task.brand.trim()) && oe.brand && oe.brand.trim()) {
+      updateData.brand = oe.brand;
+    }
+    if ((!task.model || !task.model.trim()) && oe.model && oe.model.trim()) {
+      updateData.model = oe.model;
+    }
+    if ((!task.serialNumber || !task.serialNumber.trim()) && oe.serialNumber && oe.serialNumber.trim()) {
+      updateData.serialNumber = oe.serialNumber;
+    }
+    if (Object.keys(updateData).length > 0) {
+      await prisma.task.update({ where: { id: task.id }, data: updateData });
+      // Обновляем локальный объект для последующей валидации
+      Object.assign(task, updateData);
+    }
   }
 
   // Проверка: обязательные параметры задач (показания, модели, серийные номера)
