@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Диагностика подключения — CheckOnOut</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f2f5;
+      color: #1a1a1a;
+      padding: 16px;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #1a1a1a;
+    }
+    .subtitle {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #666;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 8px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .row:last-child { border-bottom: none; }
+    .label {
+      font-size: 13px;
+      color: #666;
+      flex-shrink: 0;
+      margin-right: 12px;
+    }
+    .value {
+      font-size: 13px;
+      color: #1a1a1a;
+      word-break: break-all;
+      text-align: right;
+      font-family: 'SF Mono', Monaco, monospace;
+    }
+    .status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .status-ok { background: #e6f7e6; color: #27ae60; }
+    .status-error { background: #fde8e8; color: #e74c3c; }
+    .status-loading { background: #fff3cd; color: #856404; }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      background: #1890ff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      margin-top: 16px;
+    }
+    .btn:active { background: #096dd9; }
+    .btn:disabled { background: #ccc; cursor: not-allowed; }
+    .error-box {
+      background: #fde8e8;
+      border: 1px solid #e74c3c;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .error-title {
+      font-weight: 600;
+      color: #e74c3c;
+      margin-bottom: 4px;
+    }
+    .error-text {
+      font-size: 13px;
+      color: #333;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Диагностика подключения</h1>
+    <p class="subtitle">Информация о вашем подключении к серверу</p>
+
+    <div id="errorBox" class="error-box hidden">
+      <div class="error-title">Ошибка подключения</div>
+      <div id="errorText" class="error-text"></div>
+    </div>
+
+    <div id="loadingCard" class="card">
+      <div style="text-align: center; padding: 20px;">
+        <span class="status status-loading">Загрузка...</span>
+      </div>
+    </div>
+
+    <div id="clientCard" class="card hidden">
+      <div class="card-title">Клиент</div>
+      <div class="row">
+        <span class="label">IP адрес</span>
+        <span class="value" id="clientIp">—</span>
+      </div>
+      <div class="row">
+        <span class="label">X-Real-IP</span>
+        <span class="value" id="clientRealIp">—</span>
+      </div>
+      <div class="row">
+        <span class="label">X-Forwarded-For</span>
+        <span class="value" id="clientForwarded">—</span>
+      </div>
+    </div>
+
+    <div id="connectionCard" class="card hidden">
+      <div class="card-title">Соединение</div>
+      <div class="row">
+        <span class="label">Протокол</span>
+        <span class="value" id="protocol">—</span>
+      </div>
+      <div class="row">
+        <span class="label">HTTPS</span>
+        <span class="value" id="secure">—</span>
+      </div>
+      <div class="row">
+        <span class="label">TLS версия</span>
+        <span class="value" id="tlsVersion">—</span>
+      </div>
+      <div class="row">
+        <span class="label">Cookies</span>
+        <span class="value" id="cookies">—</span>
+      </div>
+    </div>
+
+    <div id="browserCard" class="card hidden">
+      <div class="card-title">Браузер</div>
+      <div class="row">
+        <span class="label">User-Agent</span>
+        <span class="value" id="userAgent">—</span>
+      </div>
+      <div class="row">
+        <span class="label">Accept-Language</span>
+        <span class="value" id="acceptLanguage">—</span>
+      </div>
+      <div class="row">
+        <span class="label">Origin</span>
+        <span class="value" id="origin">—</span>
+      </div>
+    </div>
+
+    <div id="serverCard" class="card hidden">
+      <div class="card-title">Сервер</div>
+      <div class="row">
+        <span class="label">Статус</span>
+        <span class="value"><span class="status status-ok" id="serverStatus">OK</span></span>
+      </div>
+      <div class="row">
+        <span class="label">API версия</span>
+        <span class="value" id="apiVersion">—</span>
+      </div>
+      <div class="row">
+        <span class="label">Время сервера</span>
+        <span class="value" id="serverTime">—</span>
+      </div>
+    </div>
+
+    <button class="btn" id="refreshBtn" onclick="loadDiagnostics()">Обновить</button>
+  </div>
+
+  <script>
+    async function loadDiagnostics() {
+      const btn = document.getElementById('refreshBtn');
+      const loadingCard = document.getElementById('loadingCard');
+      const errorBox = document.getElementById('errorBox');
+      
+      btn.disabled = true;
+      loadingCard.classList.remove('hidden');
+      errorBox.classList.add('hidden');
+      
+      // Скрыть карточки при обновлении
+      ['clientCard', 'connectionCard', 'browserCard', 'serverCard'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+
+      try {
+        const response = await fetch('/api/diagnostics/connection', {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' },
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        displayDiagnostics(data);
+        loadingCard.classList.add('hidden');
+      } catch (err) {
+        loadingCard.classList.add('hidden');
+        errorBox.classList.remove('hidden');
+        document.getElementById('errorText').textContent = 
+          `Не удалось получить данные с сервера: ${err.message}\n\n` +
+          `Возможные причины:\n` +
+          `• Проблема с интернет-соединением\n` +
+          `• DNS не резолвит checkonout.ru\n` +
+          `• Firewall или антивирус блокирует доступ\n` +
+          `• SSL сертификат не принимается браузером`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function displayDiagnostics(data) {
+      // Клиент
+      document.getElementById('clientIp').textContent = data.client.ip || '—';
+      document.getElementById('clientRealIp').textContent = data.client.realIp || '—';
+      document.getElementById('clientForwarded').textContent = data.client.forwardedFor || '—';
+      document.getElementById('clientCard').classList.remove('hidden');
+
+      // Соединение
+      document.getElementById('protocol').textContent = data.protocol || '—';
+      document.getElementById('secure').textContent = data.secure ? 'Да' : 'Нет';
+      document.getElementById('tlsVersion').textContent = data.tls.version || '—';
+      document.getElementById('cookies').textContent = data.cookies || '—';
+      document.getElementById('connectionCard').classList.remove('hidden');
+
+      // Браузер
+      document.getElementById('userAgent').textContent = data.userAgent || '—';
+      document.getElementById('acceptLanguage').textContent = data.acceptLanguage || '—';
+      document.getElementById('origin').textContent = data.origin || '—';
+      document.getElementById('browserCard').classList.remove('hidden');
+
+      // Сервер
+      document.getElementById('apiVersion').textContent = data.server.apiVersion?.version || '—';
+      document.getElementById('serverTime').textContent = data.timestamp || '—';
+      document.getElementById('serverCard').classList.remove('hidden');
+    }
+
+    // Автоматическая загрузка при открытии
+    loadDiagnostics();
+  </script>
+</body>
+</html>
