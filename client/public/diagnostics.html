@@ -193,6 +193,7 @@
     </div>
 
     <button class="btn" id="refreshBtn" onclick="loadDiagnostics()">Обновить</button>
+    <button class="btn" id="resetSwBtn" onclick="resetServiceWorker()" style="background:#ff4d4f;margin-top:8px;">Сбросить кэш приложения</button>
   </div>
 
   <script>
@@ -211,10 +212,12 @@
       });
 
       try {
-        const response = await fetch('/api/diagnostics/connection', {
+        // Обход Service Worker — загружаем напрямую, минуя кэш
+        const response = await fetch('/api/diagnostics/connection?' + Date.now(), {
           method: 'GET',
           headers: { 'Accept': 'application/json' },
           credentials: 'include',
+          cache: 'no-store',
         });
 
         if (!response.ok) {
@@ -267,6 +270,40 @@
 
     // Автоматическая загрузка при открытии
     loadDiagnostics();
+
+    async function resetServiceWorker() {
+      const btn = document.getElementById('resetSwBtn');
+      btn.disabled = true;
+      btn.textContent = 'Сбрасываю...';
+      
+      try {
+        // Отменяем регистрацию всех Service Workers
+        if ('serviceWorker' in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          for (const reg of registrations) {
+            await reg.unregister();
+          }
+        }
+        
+        // Очищаем кэш
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(key => caches.delete(key)));
+        }
+        
+        // Очищаем localStorage и sessionStorage
+        localStorage.clear();
+        sessionStorage.clear();
+        
+        btn.textContent = 'Кэш сброшен! Перезагрузка...';
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 1000);
+      } catch (err) {
+        btn.textContent = 'Ошибка: ' + err.message;
+        btn.disabled = false;
+      }
+    }
   </script>
 </body>
 </html>
