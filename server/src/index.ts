@@ -65,38 +65,6 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Diagnostics endpoint (публичный, без авторизации) — для проверки подключения пользователей
-app.get('/api/diagnostics/connection', (req, res) => {
-  const diagnostics = {
-    timestamp: new Date().toISOString(),
-    client: {
-      ip: req.ip,
-      realIp: req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || 'unknown',
-      forwardedFor: req.headers['x-forwarded-for'] || null,
-    },
-    userAgent: req.headers['user-agent'] || 'unknown',
-    accept: req.headers['accept'] || 'unknown',
-    acceptLanguage: req.headers['accept-language'] || 'unknown',
-    acceptEncoding: req.headers['accept-encoding'] || 'unknown',
-    connection: req.headers['connection'] || 'unknown',
-    protocol: req.protocol,
-    secure: req.secure,
-    host: req.headers['host'] || 'unknown',
-    origin: req.headers['origin'] || null,
-    referer: req.headers['referer'] || null,
-    cookies: req.headers['cookie'] ? 'present' : 'absent',
-    tls: {
-      version: (req.socket as any)?.getProtocol?.() || 'unknown',
-      encrypted: (req.socket as any)?.encrypted || false,
-    },
-    server: {
-      apiVersion: getApiVersion(),
-      nodeVersion: process.version,
-    },
-  };
-  res.json(diagnostics);
-});
-
 // API version info
 app.get('/api/version', (_req, res) => {
   res.json(getApiVersion());
