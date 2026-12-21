@@ -59,8 +59,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const token = localStorage.getItem('accessToken');
     if (!token) {
       // Проверяем, не в режиме ли обслуживания (даже для неавторизованных)
+      // XMLHttpRequest вместо fetch — не перехватывается Service Worker
       try {
-        await fetch('/api/health');
+        await new Promise<void>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('GET', '/api/health?t=' + Date.now(), true);
+          xhr.timeout = 5000;
+          xhr.onload = () => resolve();
+          xhr.onerror = () => reject(new Error('Network error'));
+          xhr.ontimeout = () => reject(new Error('Timeout'));
+          xhr.send();
+        });
       } catch {
         // Сетевая ошибка — не maintenance
       }
